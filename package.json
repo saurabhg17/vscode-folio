@@ -1,8 +1,8 @@
 {
 	"name": "folio",
 	"displayName": "Folio — Markdown Preview",
-	"description": "Typography, a table of contents, clickable task lists and Mermaid diagrams for VS Code's built-in Markdown preview.",
-	"version": "2.1.0",
+	"description": "Typography, a table of contents, clickable task lists, Mermaid diagrams and Save as PDF for VS Code's built-in Markdown preview.",
+	"version": "2.2.0",
 	"publisher": "saurabh",
 	"license": "MIT",
 	"engines": {

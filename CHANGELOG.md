@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - **Save as PDF**, from the preview's right-click menu, the editor's **…** menu or the Command Palette: Chrome prints the document from the preview's own HTML, stylesheets and scripts, to a PDF beside the Markdown file, with the headings as bookmarks. Settings `folio.pdf.paperSize`, `folio.pdf.margins` and `folio.pdf.browserPath`.
 
