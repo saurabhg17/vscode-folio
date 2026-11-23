@@ -201,8 +201,9 @@ body .task-list-item-checkbox { accent-color: #1f6feb; }
 /* The link carries the click; the box inside is only drawn. The hang sits on the link, and the
    box's own margin is reset, so the link always covers the box: a stylesheet that hangs the box
    itself (Markdown All in One: margin-left: -20px) would otherwise shrink the link to nothing
-   and leave the box, which ignores the pointer, unclickable. */
-body a.folio-task {
+   and leave the box, which ignores the pointer, unclickable. A saved PDF has a span in place of
+   the link, which hangs the same way. */
+body .folio-task {
     display: inline-flex;
     margin: 0 0.2em 0.25em -1.4em;
     vertical-align: middle;
@@ -210,7 +211,7 @@ body a.folio-task {
     cursor: pointer;
     border-radius: 3px;
 }
-body a.folio-task .task-list-item-checkbox {
+body .folio-task .task-list-item-checkbox {
     margin: 0;
     pointer-events: none;
     cursor: pointer;
@@ -365,4 +366,38 @@ body.folio-toc-open > .markdown-body {
 /* Matches NARROW_PX in src/preview/toc.ts. */
 @media (max-width: 640px) {
     body.folio-toc-open > .markdown-body { margin-left: 0; }
+}
+
+/* ---------------------------------------------------------------------------
+ * Print, for Folio: Save as PDF. The text column keeps the preview's width (the PDF is scaled
+ * down to fit it rather than rewrapped), the paper's margins replace the gutter around it, and the
+ * contents panel gives way to the PDF's own bookmarks.
+ * ------------------------------------------------------------------------- */
+
+@media print {
+    body .folio-toc,
+    body .folio-toc-resizer { display: none !important; }
+    body.folio-toc-open > .markdown-body { margin-left: 0; }
+
+    body .github-markdown-content { padding: 0 !important; }
+
+    /* A heading stays with the text it introduces; a table row, diagram or quotation stays whole.
+       A block longer than a page still breaks. */
+    body .github-markdown-body :is(h1, h2, h3, h4, h5, h6) {
+        break-after: avoid;
+        break-inside: avoid;
+    }
+    body .github-markdown-body :is(tr, img, figure, pre, blockquote, .folio-mermaid) {
+        break-inside: avoid;
+    }
+    body .github-markdown-body p {
+        orphans: 2;
+        widows: 2;
+    }
+
+    /* Links read as text on paper, as in a LaTeX document without hyperref's boxes. */
+    body .github-markdown-body a {
+        color: inherit;
+        text-decoration: none;
+    }
 }

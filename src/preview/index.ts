@@ -91,7 +91,21 @@ function renderAll(): void {
 	}
 }
 
+/**
+ * Hands the document's URI to commands run from the preview's right-click menu, which receive the
+ * `data-vscode-context` of the element clicked and of its ancestors, `<body>` included.
+ */
+function tagSource(): void {
+	const source = document.querySelector<HTMLElement>('.markdown-body .folio-source')?.dataset.source;
+	if (source) {
+		document.body.dataset.vscodeContext = JSON.stringify({ folioSource: source });
+	} else {
+		delete document.body.dataset.vscodeContext;
+	}
+}
+
 function update(): void {
+	tagSource();
 	updateToc();
 	renderAll();
 }
