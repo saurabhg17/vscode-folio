@@ -11,7 +11,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as vscode from 'vscode';
+import { verify } from '../session.ts';
 import { findHeadlessShell, headlessMode } from './browser.ts';
+import { allowRequest } from './guard.ts';
 import { fitScale, PAPER_SIZES, parseMargins, printableWidthPx, type PaperSize } from './layout.ts';
 import { buildPage } from './page.ts';
 
@@ -42,14 +44,19 @@ export function registerSaveAsPdf(): vscode.Disposable {
 /**
  * The document to print: from the editor title menu a URI, from the preview's right-click menu
  * the context the preview script put on its page, from the Command Palette the active editor.
+ * The preview's context is also what a document's own HTML can set, so its URI counts only with
+ * the signature Folio rendered next to it.
  */
 function sourceOf(arg: unknown): vscode.Uri | undefined {
 	if (arg instanceof vscode.Uri) {
 		return arg;
 	}
-	const source = (arg as { folioSource?: unknown } | undefined)?.folioSource;
-	if (typeof source === 'string') {
-		return vscode.Uri.parse(source);
+	const context = arg as { folioSource?: unknown; folioSignature?: unknown } | undefined;
+	if (typeof context?.folioSource === 'string') {
+		if (!verify(context.folioSource, context.folioSignature)) {
+			throw new UserError('this preview was drawn before Folio last started, or its page names a document Folio did not render. Refresh the preview and try again.');
+		}
+		return vscode.Uri.parse(context.folioSource, true);
 	}
 	const doc = vscode.window.activeTextEditor?.document;
 	return doc?.languageId === 'markdown' ? doc.uri : undefined;
@@ -67,6 +74,9 @@ async function saveAsPdf(arg: unknown): Promise<void> {
 		throw new UserError('open a Markdown file or its preview first.');
 	}
 	const doc = await vscode.workspace.openTextDocument(source);
+	if (doc.languageId !== 'markdown') {
+		throw new UserError(`${path.posix.basename(doc.uri.path)} is not a Markdown file.`);
+	}
 	let target: vscode.Uri | undefined = pdfBeside(doc.uri);
 	if (doc.isUntitled || doc.uri.scheme !== 'file') {
 		target = await vscode.window.showSaveDialog({ defaultUri: target, filters: { PDF: ['pdf'] } });
@@ -101,15 +111,21 @@ async function saveAsPdf(arg: unknown): Promise<void> {
 interface Contributions {
 	styles: string[];
 	scripts: Array<{ src: string; type?: string }>;
+	/** Folders of the extensions that contributed them, which the page may load files from. */
+	folders: string[];
 }
 
 /** The stylesheets and scripts extensions contribute to the preview, in the order VS Code loads them. */
 function previewContributions(): Contributions {
 	const styles: string[] = [];
 	const scripts: Array<{ src: string; type?: string }> = [];
+	const folders: string[] = [];
 	const local = (uri: vscode.Uri) => uri.scheme === 'file' ? uri.toString() : undefined;
 	for (const extension of vscode.extensions.all) {
 		const contributes = extension.packageJSON?.contributes ?? {};
+		if ((contributes['markdown.previewStyles'] || contributes['markdown.previewScripts']) && extension.extensionUri.scheme === 'file') {
+			folders.push(extension.extensionUri.fsPath);
+		}
 		for (const entry of asArray(contributes['markdown.previewStyles'])) {
 			const href = typeof entry === 'string' ? local(vscode.Uri.joinPath(extension.extensionUri, entry)) : undefined;
 			if (href) {
@@ -128,7 +144,23 @@ function previewContributions(): Contributions {
 			}
 		}
 	}
-	return { styles, scripts };
+	return { styles, scripts, folders };
+}
+
+/** Folders the preview may load local files from (its resource roots), besides extensions'. */
+function documentFolders(doc: vscode.TextDocument): string[] {
+	const folders: string[] = [];
+	if (doc.uri.scheme === 'file') {
+		folders.push(path.dirname(doc.uri.fsPath));
+	}
+	if (vscode.workspace.isTrusted) {
+		for (const folder of vscode.workspace.workspaceFolders ?? []) {
+			if (folder.uri.scheme === 'file') {
+				folders.push(folder.uri.fsPath);
+			}
+		}
+	}
+	return folders;
 }
 
 function asArray(value: unknown): unknown[] {
@@ -182,10 +214,12 @@ async function print(doc: vscode.TextDocument, target: vscode.Uri): Promise<void
 
 	const body = await vscode.commands.executeCommand<string>('markdown.api.render', doc);
 	const editor = vscode.workspace.getConfiguration('editor', { languageId: 'markdown', uri: doc.uri });
+	const { styles, scripts, folders } = previewContributions();
 	const html = buildPage({
 		body,
 		lineCount: doc.lineCount,
-		...previewContributions(),
+		styles,
+		scripts,
 		baseHref: doc.uri.scheme === 'file' ? doc.uri.toString() : pathToFileURL(os.homedir() + path.sep).href,
 		rootProperties: rootProperties(doc),
 		bodyClasses: ['vscode-light', ...(editor.get<string>('wordWrap', 'off') !== 'off' ? ['wordWrap'] : [])],
@@ -196,7 +230,8 @@ async function print(doc: vscode.TextDocument, target: vscode.Uri): Promise<void
 	try {
 		const file = path.join(dir, 'page.html');
 		await fs.writeFile(file, html, 'utf8');
-		const pdf = await printFile(executable, pathToFileURL(file).href, paper, margins, printable);
+		const roots = [...documentFolders(doc), ...folders];
+		const pdf = await printFile(executable, pathToFileURL(file).href, roots, paper, margins, printable);
 		await vscode.workspace.fs.writeFile(target, pdf);
 	} finally {
 		await fs.rm(dir, { recursive: true, force: true });
@@ -206,6 +241,7 @@ async function print(doc: vscode.TextDocument, target: vscode.Uri): Promise<void
 async function printFile(
 	executable: string,
 	url: string,
+	roots: string[],
 	paper: PaperSize,
 	margins: NonNullable<ReturnType<typeof parseMargins>>,
 	printablePx: number,
@@ -216,6 +252,14 @@ async function printFile(
 		const page = await browser.newPage();
 		await page.setViewport({ width: VIEWPORT_WIDTH, height: 1000 });
 		await page.emulateMediaType('print');
+		await page.setRequestInterception(true);
+		page.on('request', (request) => {
+			if (request.isInterceptResolutionHandled()) {
+				return;
+			}
+			const allowed = allowRequest({ url: request.url(), navigatesPage: request.isNavigationRequest() }, url, roots);
+			void (allowed ? request.continue() : request.abort('blockedbyclient')).catch(() => undefined);
+		});
 		await page.goto(url, { waitUntil: 'load' });
 		try {
 			// Folio's preview script replaces each placeholder's source with the drawn diagram.
@@ -238,6 +282,10 @@ async function printFile(
 			}
 			return column.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 		});
+		// Every navigation away is refused above; this is the last check before the page is printed.
+		if (page.url() !== url) {
+			throw new UserError('the document tried to replace the page being printed.');
+		}
 		return await page.pdf({
 			width: PAPER_SIZES[paper].width,
 			height: PAPER_SIZES[paper].height,

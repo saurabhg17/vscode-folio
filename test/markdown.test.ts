@@ -171,10 +171,10 @@ test('outlines headings down to the configured level, indented from the shallowe
 
 test('tags a render with its document, escaped, or leaves a render of plain text alone', () => {
 	const md = markdownit();
-	sourcePlugin(md, { source: (env) => (env as { uri?: string }).uri });
+	sourcePlugin(md, { source: (env) => (env as { uri?: string }).uri, sign: (source) => `sig<${source.length}>` });
 	assert.equal(
 		md.render('# A\n', { uri: 'file:///notes/a&b.md' }),
-		'<div class="folio-source" data-source="file:///notes/a&amp;b.md" hidden></div>\n<h1>A</h1>\n',
+		'<div class="folio-source" data-source="file:///notes/a&amp;b.md" data-signature="sig&lt;20&gt;" hidden></div>\n<h1>A</h1>\n',
 	);
 	assert.equal(md.render('# A\n', {}), '<h1>A</h1>\n');
 });

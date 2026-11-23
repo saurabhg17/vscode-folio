@@ -96,9 +96,10 @@ function renderAll(): void {
  * `data-vscode-context` of the element clicked and of its ancestors, `<body>` included.
  */
 function tagSource(): void {
-	const source = document.querySelector<HTMLElement>('.markdown-body .folio-source')?.dataset.source;
+	const tag = document.querySelector<HTMLElement>('.markdown-body .folio-source');
+	const source = tag?.dataset.source;
 	if (source) {
-		document.body.dataset.vscodeContext = JSON.stringify({ folioSource: source });
+		document.body.dataset.vscodeContext = JSON.stringify({ folioSource: source, folioSignature: tag?.dataset.signature });
 	} else {
 		delete document.body.dataset.vscodeContext;
 	}

@@ -30,6 +30,8 @@ The preview is drawn by Chromium, so the PDF is printed by Chrome from the same 
 
 Chrome runs where Folio runs: on a Remote-SSH or WSL window that is the remote machine, and the PDF is written there.
 
+A document's own HTML can do no more in Chrome than in the preview: its scripts do not run, local files load only from the document's folder, the workspace folders (in a trusted workspace) and the folders of extensions that style the preview, and the page cannot be navigated away from what is being printed.
+
 ### Installing Chrome
 
 Folio uses Chrome Headless Shell, Google's build of Chrome for printing and testing. Install it once, from your home folder:

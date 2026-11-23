@@ -7,6 +7,7 @@ import { headerlessTablesPlugin } from './markdown/tables.ts';
 import { taskListPlugin } from './markdown/taskLists.ts';
 import { tocPlugin } from './markdown/toc.ts';
 import { registerSaveAsPdf } from './pdf/export.ts';
+import { sign } from './session.ts';
 import { TaskToggleUriHandler, toggleHref } from './tasks/handler.ts';
 
 /** Extensions whose markdown-it plugins fight with Folio's over the same syntax. */
@@ -73,6 +74,7 @@ export function activate(context: vscode.ExtensionContext) {
 			});
 			sourcePlugin(md, {
 				source: (env) => documentOf(env)?.toString(),
+				sign: (source) => sign(source),
 			});
 			return md;
 		},

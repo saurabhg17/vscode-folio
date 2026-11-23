@@ -8,6 +8,8 @@ import { compareVersions, findHeadlessShell, headlessMode } from '../src/pdf/bro
 import { fitScale, lengthToPx, parseMargins, printableWidthPx } from '../src/pdf/layout.ts';
 import { buildPage, stripTaskLinks, type PageParts } from '../src/pdf/page.ts';
 import { taskListPlugin } from '../src/markdown/taskLists.ts';
+import { allowRequest, isInside } from '../src/pdf/guard.ts';
+import { sign, verify } from '../src/session.ts';
 
 test('converts CSS lengths to CSS pixels', () => {
 	assert.equal(lengthToPx('1in'), 96);
@@ -133,4 +135,48 @@ test('runs Chrome Headless Shell in shell mode and other Chromes in new headless
 	assert.equal(headlessMode('/x/chrome-headless-shell-linux64/chrome-headless-shell'), 'shell');
 	assert.equal(headlessMode('C:\\x\\chrome-headless-shell.exe'.replace(/\\/g, '/')), 'shell');
 	assert.equal(headlessMode('/usr/bin/google-chrome'), true);
+});
+
+test('accepts a source URI only with the signature this session made for it', () => {
+	const uri = 'file:///notes/a.md';
+	assert.ok(verify(uri, sign(uri)));
+	assert.ok(!verify('file:///home/me/.bashrc', sign(uri)));
+	assert.ok(!verify(uri, sign(uri, 'another-session')));
+	assert.ok(!verify(uri, undefined));
+	assert.ok(!verify(uri, ''));
+	assert.ok(!verify(uri, 42));
+});
+
+test('tells whether a file is inside a folder', () => {
+	assert.ok(isInside('/docs/a.png', '/docs'));
+	assert.ok(isInside('/docs', '/docs'));
+	assert.ok(isInside('/docs/img/a.png', '/docs/'));
+	assert.ok(!isInside('/docs-private/a.png', '/docs'));
+	assert.ok(!isInside('/etc/passwd', '/docs'));
+	assert.ok(!isInside('/docs/../etc/passwd', '/docs'));
+});
+
+test('lets the printed page load what the preview may load, and nothing else', () => {
+	const page = 'file:///tmp/folio-pdf-x/page.html';
+	const roots = ['/home/me/notes', '/home/me/.vscode-server/extensions/saurabh.folio-2.1.0'];
+	const resource = (url: string) => allowRequest({ url, navigatesPage: false }, page, roots);
+	assert.ok(resource('file:///home/me/notes/img/a.png'));
+	assert.ok(resource('file:///home/me/.vscode-server/extensions/saurabh.folio-2.1.0/media/folio.css'));
+	assert.ok(resource('https://example.com/a.png'));
+	assert.ok(resource('data:image/png;base64,AAAA'));
+	assert.ok(!resource('file:///home/me/.ssh/id_rsa'));
+	assert.ok(!resource('file:///home/me/notes/../.ssh/id_rsa'));
+	assert.ok(!resource('file:///home/me/notes-old/a.png'));
+	assert.ok(!resource('http://example.com/a.png'));
+	assert.ok(!resource('ftp://example.com/a'));
+	assert.ok(!resource('not a url'));
+});
+
+test('lets the printed page navigate only to itself', () => {
+	const page = 'file:///tmp/folio-pdf-x/page.html';
+	const navigate = (url: string) => allowRequest({ url, navigatesPage: true }, page, ['/home/me/notes']);
+	assert.ok(navigate(page));
+	assert.ok(!navigate('file:///home/me/notes/other.html'));
+	assert.ok(!navigate('file:///home/me/.ssh/id_rsa'));
+	assert.ok(!navigate('https://example.com/'));
 });
