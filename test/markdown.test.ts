@@ -7,6 +7,7 @@ import { mermaidPlugin } from '../src/markdown/mermaid.ts';
 import { lineLengthPlugin, measureFor } from '../src/markdown/lineLength.ts';
 import { headerlessTablesPlugin } from '../src/markdown/tables.ts';
 import { clampLevels, tocPlugin } from '../src/markdown/toc.ts';
+import { sourcePlugin } from '../src/markdown/source.ts';
 import { outline } from '../src/preview/toc.ts';
 import { toggleTaskLine } from '../src/tasks/toggle.ts';
 
@@ -166,4 +167,14 @@ test('outlines headings down to the configured level, indented from the shallowe
 	]);
 	assert.deepEqual(outline(headings, 1), []);
 	assert.deepEqual(outline([{ level: 1, text: 'Title', id: 't' }, ...headings], 2).map((e) => e.depth), [0, 1, 1]);
+});
+
+test('tags a render with its document, escaped, or leaves a render of plain text alone', () => {
+	const md = markdownit();
+	sourcePlugin(md, { source: (env) => (env as { uri?: string }).uri, sign: (source) => `sig<${source.length}>` });
+	assert.equal(
+		md.render('# A\n', { uri: 'file:///notes/a&b.md' }),
+		'<div class="folio-source" data-source="file:///notes/a&amp;b.md" data-signature="sig&lt;20&gt;" hidden></div>\n<h1>A</h1>\n',
+	);
+	assert.equal(md.render('# A\n', {}), '<h1>A</h1>\n');
 });

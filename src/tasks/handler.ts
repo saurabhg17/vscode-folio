@@ -1,15 +1,12 @@
-import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { SESSION_KEY } from '../session.ts';
 import { decodeDocRef, encodeDocRef, toggleTaskLine } from './toggle.ts';
 
 export const TOGGLE_PATH = '/toggle-task';
 
-/**
- * A `vscode://` link reaches this handler from anywhere: a web page, an email, a terminal. Only
- * links Folio rendered into a preview during this session carry this key, so a link crafted
- * elsewhere cannot edit files even after the user has told VS Code to stop asking.
- */
-const SESSION_KEY = randomBytes(18).toString('base64url');
+// A `vscode://` link reaches this handler from anywhere: a web page, an email, a terminal. Only
+// links Folio rendered into a preview during this session carry SESSION_KEY, so a link crafted
+// elsewhere cannot edit files even after the user has told VS Code to stop asking.
 
 /**
  * The preview webview cannot message this extension directly. A real click on a `vscode://`

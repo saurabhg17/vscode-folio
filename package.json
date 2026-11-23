@@ -18,7 +18,8 @@
 		"table of contents",
 		"toc",
 		"task list",
-		"checkbox"
+		"checkbox",
+		"pdf"
 	],
 	"extensionKind": [
 		"workspace"
@@ -95,8 +96,60 @@
 					],
 					"default": "default",
 					"markdownDescription": "Mermaid theme. The preview page is always white, so `default` or `neutral` read best. A `%%{init: {'theme': ...}}%%` line inside a diagram overrides this."
+				},
+				"folio.pdf.browserPath": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"markdownDescription": "Chrome used by **Folio: Save as PDF**: Chrome Headless Shell, Chrome or Chromium. Empty uses the newest Chrome Headless Shell installed with `npx @puppeteer/browsers install chrome-headless-shell@stable` in your home folder (or in `~/.cache/puppeteer`)."
+				},
+				"folio.pdf.paperSize": {
+					"type": "string",
+					"enum": [
+						"A4",
+						"Letter",
+						"Legal",
+						"A3",
+						"A5"
+					],
+					"default": "A4",
+					"markdownDescription": "Paper size of **Folio: Save as PDF**."
+				},
+				"folio.pdf.margins": {
+					"type": "string",
+					"default": "20mm",
+					"markdownDescription": "Page margins of **Folio: Save as PDF**, written like CSS `margin`: `20mm` for every side, `25mm 20mm` for top and bottom then the sides, or four lengths clockwise from the top. Units: `mm`, `cm`, `in`, `pt`, `px`. When the text column is wider than the space between the margins, the page is scaled down so the lines break where they do in the preview."
 				}
 			}
+		},
+		"commands": [
+			{
+				"command": "folio.saveAsPdf",
+				"title": "Save as PDF",
+				"category": "Folio"
+			}
+		],
+		"menus": {
+			"webview/context": [
+				{
+					"command": "folio.saveAsPdf",
+					"when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor')",
+					"group": "z_folio"
+				}
+			],
+			"editor/title": [
+				{
+					"command": "folio.saveAsPdf",
+					"when": "resourceLangId == markdown",
+					"group": "z_folio"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "folio.saveAsPdf",
+					"when": "editorLangId == markdown"
+				}
+			]
 		}
 	},
 	"scripts": {
@@ -107,7 +160,8 @@
 		"package": "npm run typecheck && npm test && node esbuild.mjs --production && vsce package --no-dependencies --allow-missing-repository"
 	},
 	"dependencies": {
-		"mermaid": "12.3.0"
+		"mermaid": "12.3.0",
+		"puppeteer-core": "25.16.0"
 	},
 	"devDependencies": {
 		"@types/markdown-it": "14.2.0",

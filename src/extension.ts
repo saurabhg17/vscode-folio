@@ -2,9 +2,12 @@ import * as vscode from 'vscode';
 import type { MarkdownIt } from 'markdown-it';
 import { lineLengthPlugin } from './markdown/lineLength.ts';
 import { mermaidPlugin } from './markdown/mermaid.ts';
+import { sourcePlugin } from './markdown/source.ts';
 import { headerlessTablesPlugin } from './markdown/tables.ts';
 import { taskListPlugin } from './markdown/taskLists.ts';
 import { tocPlugin } from './markdown/toc.ts';
+import { registerSaveAsPdf } from './pdf/export.ts';
+import { sign } from './session.ts';
 import { TaskToggleUriHandler, toggleHref } from './tasks/handler.ts';
 
 /** Extensions whose markdown-it plugins fight with Folio's over the same syntax. */
@@ -35,6 +38,7 @@ function config(env: unknown): vscode.WorkspaceConfiguration {
 export function activate(context: vscode.ExtensionContext) {
 	const extensionId = context.extension.id;
 	context.subscriptions.push(vscode.window.registerUriHandler(new TaskToggleUriHandler()));
+	context.subscriptions.push(registerSaveAsPdf());
 	// The preview only redraws by itself for VS Code's own markdown.* settings.
 	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
 		if (e.affectsConfiguration('folio')) {
@@ -67,6 +71,10 @@ export function activate(context: vscode.ExtensionContext) {
 				levels: (env) => documentOf(env) && config(env).get<boolean>('toc.enabled', true)
 					? config(env).get<number>('toc.levels', 3)
 					: undefined,
+			});
+			sourcePlugin(md, {
+				source: (env) => documentOf(env)?.toString(),
+				sign: (source) => sign(source),
 			});
 			return md;
 		},
